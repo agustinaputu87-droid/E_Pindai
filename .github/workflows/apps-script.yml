@@ -1,0 +1,31 @@
+# OPSIONAL: otomatis push + redeploy Apps Script saat apps-script/** berubah.
+# Butuh secret: CLASPRC_JSON (isi ~/.clasprc.json), SCRIPT_ID, DEPLOYMENT_ID.
+# Tanpa secret, job dilewati.
+name: Deploy server (Apps Script)
+on:
+  push:
+    branches: [main]
+    paths: ["apps-script/**"]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+      DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Push dan redeploy
+        if: ${{ env.CLASPRC_JSON != '' && env.SCRIPT_ID != '' && env.DEPLOYMENT_ID != '' }}
+        run: |
+          npm install -g @google/clasp
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"apps-script"}' "$SCRIPT_ID" > .clasp.json
+          clasp push -f
+          clasp redeploy "$DEPLOYMENT_ID" -d "CI ${GITHUB_SHA::7}"
+      - name: Dilewati (secret belum diatur)
+        if: ${{ env.CLASPRC_JSON == '' || env.SCRIPT_ID == '' || env.DEPLOYMENT_ID == '' }}
+        run: echo "Secret belum lengkap, deploy Apps Script dilewati."
